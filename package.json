@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "check": "node --experimental-strip-types scripts/highlight.check.ts && node --experimental-strip-types scripts/notes-conflict.check.ts && node --experimental-strip-types scripts/note-view.check.ts && node --experimental-strip-types scripts/note-color.check.ts && node --experimental-strip-types scripts/raw-file.check.ts"
+    "check": "node --experimental-strip-types scripts/highlight.check.ts && node --experimental-strip-types scripts/notes-conflict.check.ts && node --experimental-strip-types scripts/note-view.check.ts && node --experimental-strip-types scripts/note-color.check.ts && node --experimental-strip-types scripts/raw-file.check.ts && node --experimental-strip-types scripts/note-id.check.ts"
   },
   "dependencies": {
     "next": "^15.1.0",
