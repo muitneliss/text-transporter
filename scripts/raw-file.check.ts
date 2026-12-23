@@ -70,7 +70,7 @@ assert.equal(name("main.rs\n" + PY), "main.rs");
 assert.equal(name("Main.java\nclass Main {}"), "Main.java");
 assert.equal(name("  notes.txt  \nbody", "markdown"), "notes.txt");
 assert.equal(name("evil.exe\nbody"), "evil.exe.txt");
-for (const x of ["run.bat", "a.cmd", "s.ps1", "x.command", "y.scr", "l.lnk", "Node.js", "Next.js", "app.sh"])
+for (const x of ["run.bat", "a.cmd", "s.ps1", "x.command", "y.scr", "l.lnk", "Node.js", "Next.js"])
   assert.equal(name(`${x}\nbody`), `${x}.txt`, x);
 assert.equal(name("remember to edit config.yaml\nbody"), "remember to edit config.yaml.txt");
 assert.equal(name("my notes.json\nbody"), "my notes.json.txt", "whitespace means it is a title");
@@ -80,7 +80,7 @@ assert.equal(name(".json\nx"), "note.json");
   const long = name(`${"é".repeat(500)}.yaml\nx`);
   assert.ok(long.endsWith(".yaml") && new TextEncoder().encode(long).length <= 130, "cap keeps the extension");
 }
-assert.equal(name("a/b\u202e.json\nx"), "a b.json");
+assert.equal(name("a/b\u202e.json\nx"), "a b.json.txt");
 
 // First line that is only syntax has no usable title.
 assert.equal(name("#!/bin/bash\necho hi"), "note.sh");
@@ -171,6 +171,69 @@ for (const h of HOSTILE) {
   rawFileName(h);
   rawFileName(h, "markdown");
   assert.ok(Date.now() - t < 500, `slow on ${JSON.stringify(h.slice(0, 20))}: ${Date.now() - t}ms`);
+}
+
+// SQL needs a real leading statement plus structure; prose with SQL words stays prose.
+const SQL_YAML = "name: nightly-report\nquery: |\n  SELECT id, email\n  FROM users\n  WHERE active = true\n";
+const SQL_PROSE = "Database troubleshooting\nSELECT failed because the connection timed out.\nFROM identifies the source of this error.\nWHERE should we look next?\n";
+const SQL_PROSE2 = "SELECT failed because the connection timed out.\nFROM identifies the source of this error.\nWHERE should we look next?\nORDER BY priority;\n";
+for (const b of [SQL_YAML, SQL_PROSE, SQL_PROSE2]) {
+  assert.equal(detectExtension(b), null, JSON.stringify(b));
+  assert.ok(name(b).endsWith(".txt") && name(b, "markdown").endsWith(".md"), b);
+}
+assert.equal(detectExtension(SQL), ".sql");
+assert.equal(detectExtension("-- report\nSELECT id, name\nFROM users\nWHERE id = 1\nORDER BY name;\n"), ".sql");
+assert.equal(detectExtension("SELECT *\nFROM users\nWHERE id = 1\nORDER BY id\n"), ".sql");
+
+// Embedded code: the container wins.
+const WORKFLOW = [
+  "name: CI", "on: [push]", "jobs:", "  test:", "    steps:",
+  "      - uses: actions/github-script@v7", "        with:", "          script: |",
+  "            const x = require('fs');", "            function add(a, b) {", "              return a + b;", "            }",
+  "            console.log(add(1, 2));",
+  "      - run: |", "          def main(argv):", "              print(len(argv))",
+  "          import os", "          if __name__ == '__main__':", "              main([])", "",
+].join("\n");
+assert.equal(detectExtension(WORKFLOW), null);
+assert.equal(detectExtension("# ci\n" + WORKFLOW), null, "a leading comment does not hide the YAML");
+assert.equal(detectExtension("---\n" + WORKFLOW), null);
+const GRAPHQL = "type Query {\n  user(id: ID!): User\n}\n\nenum Role {\n  ADMIN\n}\n\ninterface Node {\n  id: ID!\n}\n";
+const PROTO = 'syntax = "proto3";\n\nmessage User {\n  string name = 1;\n}\n\nenum Role {\n  ADMIN = 0;\n}\n';
+assert.equal(detectExtension(GRAPHQL), null);
+assert.equal(detectExtension(PROTO), null);
+assert.equal(detectExtension(TS), ".ts");
+
+// Syntax-only lines are not file names; URLs and paths are not file names.
+assert.equal(name("#!/opt/tools/run.py\nprint(1)"), "note.txt");
+assert.equal(name("#!/usr/bin/env python3\nprint(1)"), "note.py");
+assert.equal(name("https://example.com/foo.html\nbody"), "https example.com foo.html.txt");
+assert.equal(name("C:\\dir\\a.json\nbody"), "C dir a.json.txt");
+assert.equal(name("docs/readme.md\nbody"), "docs readme.md.txt");
+assert.equal(name("deploy.sh\necho hi"), "deploy.sh");
+assert.equal(name("My notes.md\nbody"), "My notes.md.txt");
+
+// Shebang interpreter comes from the command, not the last word.
+assert.equal(detectExtension("#!/bin/bash -e\necho"), ".sh");
+assert.equal(detectExtension("#!/usr/bin/python3 -u\nprint(1)"), ".py");
+assert.equal(detectExtension("#!/usr/bin/env -S python3 -u\nprint(1)"), ".py");
+assert.equal(detectExtension("#!/usr/bin/env -S node --flag\nx"), ".js");
+assert.equal(detectExtension("#!/usr/bin/env FOO=1 bash\nx"), ".sh");
+assert.equal(detectExtension("#!/bin/sh -x python\nx"), ".sh");
+assert.equal(detectExtension("#!/usr/bin/env\nx"), null);
+
+// A BOM does not hide JSON; detection only, the name stays the fallback.
+assert.equal(name('\ufeff{"a":1}'), "note.json");
+assert.equal(detectExtension('\ufeff[1,2]'), ".json");
+
+// First non-blank line has no window.
+assert.equal(name("\n".repeat(20001) + "Actual title\nbody"), "Actual title.txt");
+assert.equal(name(" \n".repeat(60_000) + "Late title"), "Late title.txt");
+
+// Hostile CSS-shaped input stays fast.
+for (const h of ["a ".repeat(50_000) + "{", ("a".repeat(300) + " ,.#:\n").repeat(400), ".a" .repeat(50_000)]) {
+  const t = Date.now();
+  rawFileName(h);
+  assert.ok(Date.now() - t < 500, `css hostile: ${Date.now() - t}ms`);
 }
 
 console.log("raw-file check passed");
