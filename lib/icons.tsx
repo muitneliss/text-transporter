@@ -88,3 +88,13 @@ export function XIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+export function DownloadIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 4v11" />
+      <polyline points="7 10 12 15 17 10" />
+      <path d="M5 20h14" />
+    </svg>
+  );
+}
