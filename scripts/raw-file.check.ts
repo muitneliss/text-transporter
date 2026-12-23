@@ -236,4 +236,23 @@ for (const h of ["a ".repeat(50_000) + "{", ("a".repeat(300) + " ,.#:\n").repeat
   assert.ok(Date.now() - t < 500, `css hostile: ${Date.now() - t}ms`);
 }
 
+// YAML containers with quoted or indented keys, and block scalars anywhere.
+const JS_BLOCK = '  const x = require("fs");\n  function run() {\n    console.log(x);\n  }\n';
+const QUOTED = '"name": CI\nscript: |\n' + JS_BLOCK;
+const INDENTED = ("name: CI\nscript: |\n" + JS_BLOCK).replace(/^/gm, "  ");
+const LATE_BLOCK = "const a = require('fs');\nconsole.log(a);\nfunction f() {\n  return 1;\n}\nnotes: >-\n";
+for (const b of [QUOTED, INDENTED, "- name: x\n  run: |\n" + JS_BLOCK, "'name': CI\nrun: >2\n" + JS_BLOCK, LATE_BLOCK]) {
+  assert.equal(detectExtension(b), null, JSON.stringify(b));
+  assert.ok(name(b).endsWith(".txt") && name(b, "markdown").endsWith(".md"), b);
+}
+assert.equal(detectExtension(JS), ".js");
+assert.equal(detectExtension(PY), ".py");
+
+// Only -S, -i, -- and VAR=value are skipped after env; any other option gives no extension.
+assert.equal(name("#!/usr/bin/env -S -C /opt/node python3 -u\nx"), "note.txt");
+assert.equal(name("#!/usr/bin/env -u FOO python3\nx"), "note.txt");
+assert.equal(detectExtension("#!/usr/bin/env -i -S python3 -u\nx"), ".py");
+assert.equal(detectExtension("#!/usr/bin/env -- bash\nx"), ".sh");
+assert.equal(detectExtension("#!/usr/bin/env A=1 B=2 node\nx"), ".js");
+
 console.log("raw-file check passed");

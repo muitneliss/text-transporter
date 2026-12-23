@@ -20,7 +20,8 @@ function shebangExt(line: string) {
   let i = 0;
   if (base(tokens[0] ?? "") === "env") {
     i = 1;
-    while (i < tokens.length && (tokens[i].startsWith("-") || tokens[i].includes("="))) i++;
+    while (i < tokens.length && (/^(-S|-i|--)$/.test(tokens[i]) || /^\w+=/.test(tokens[i]))) i++;
+    if (tokens[i]?.startsWith("-")) return null;
   }
   const cmd = base(tokens[i] ?? "");
   for (const [re, ext] of SHEBANG_EXT) if (re.test(cmd)) return ext;
@@ -110,6 +111,9 @@ function isSql(lines: string[], first: string) {
   return lines.some((l) => /;\s*$/.test(l) || SQL_TABLE_LINE.test(l));
 }
 
+const YAML_KEY = /^\s*(- +)?["']?[\w.-]+["']?:(\s|$)/;
+const YAML_BLOCK = /^\s*(- +)?["']?[\w.-]+["']?:\s*[|>][+-]?\d?[+-]?\s*$/;
+
 type Detected = { ext: string | null; syntax: boolean };
 
 // `syntax` means the first line is only format syntax (shebang, doctype, `{`), so it can't name the file.
@@ -143,7 +147,8 @@ function detect(body: string): Detected {
 
   // Data and config formats embed code in strings and blocks; the container wins.
   const first = lines.find((l) => l.trim() && !/^\s*(#|\/\/|--|\/\*|\*)/.test(l)) ?? "";
-  if (/^[\w.-]+:(\s|$)/.test(first) || /^---\s*$/.test(first)) return { ext: null, syntax: false };
+  if (YAML_KEY.test(first) || /^---\s*$/.test(first) || lines.some((l) => YAML_BLOCK.test(l)))
+    return { ext: null, syntax: false };
 
   const ts = score(lines, TS_ONLY);
   const jsBase = score(lines, LANGS.js);
