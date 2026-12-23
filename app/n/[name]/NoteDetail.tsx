@@ -7,7 +7,7 @@ import type { Note, NoteView } from "@/lib/db";
 import { NOTE_COLORS, type NoteColor } from "@/lib/colors";
 import Markdown from "@/lib/markdown";
 import { copyText } from "@/lib/clipboard";
-import { CopyIcon, CheckIcon, DownloadIcon, PencilIcon, TrashIcon, ExpandIcon, MinimizeIcon } from "@/lib/icons";
+import { CopyIcon, CheckIcon, DownloadIcon, ExternalLinkIcon, PencilIcon, TrashIcon, ExpandIcon, MinimizeIcon } from "@/lib/icons";
 import PinButton from "./PinButton";
 import ColorMenu from "./ColorMenu";
 
@@ -562,6 +562,16 @@ export default function NoteDetail({
             >
               <DownloadIcon className="icon" />
             </a>
+            <a
+              className="btn icon-only"
+              href={`/api/notes/${note.id}/raw`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="View raw note in a new tab"
+              data-tip="View raw"
+            >
+              <ExternalLinkIcon className="icon" />
+            </a>
             {/* Editing exits the expanded view rather than merely outranking it: leaving
                 `expanded` set would let Cancel or Save hand the overlay straight back. */}
             <button
@@ -669,6 +679,16 @@ export default function NoteDetail({
                     data-tip="Download note"
                   >
                     <DownloadIcon className="icon" />
+                  </a>
+                  <a
+                    className="btn icon-only tip-below"
+                    href={`/api/notes/${note.id}/raw`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="View raw note in a new tab"
+                    data-tip="View raw"
+                  >
+                    <ExternalLinkIcon className="icon" />
                   </a>
                   {/* Clears the state and lets the effect close the dialog, rather than
                       closing the dialog and waiting to hear about it. */}
