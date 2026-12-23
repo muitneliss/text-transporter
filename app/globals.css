@@ -1432,6 +1432,11 @@ textarea.field {
 }
 
 @media (max-width: 420px) {
+  .expand-bar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
   .sheet {
     padding: 22px 16px 16px;
   }
