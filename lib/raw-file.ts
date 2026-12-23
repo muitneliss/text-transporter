@@ -82,45 +82,58 @@ function score(lines: string[], patterns: RegExp[]) {
   return n;
 }
 
-/** The extension (with dot) the content is confidently identified as, or null. */
-export function detectExtension(body: string, view: RawView = "text"): string | null {
+// Structure that only a prose document has: lists and quotes at column 0, sub-headings.
+// Comment-style `# x` lines are not counted, as code uses them too.
+const MARKDOWN_LINE = /^(([-*+]|\d{1,3}[.)]) \S|> |#{2,6} \S)/;
+
+type Detected = { ext: string | null; syntax: boolean };
+
+// `syntax` means the first line is only format syntax (shebang, doctype, `{`), so it can't name the file.
+function detect(body: string): Detected {
   const head = body.replace(/^\uFEFF/, "").trimStart();
-  if (!head) return null;
+  if (!head) return { ext: null, syntax: false };
 
   if (head.startsWith("#!")) {
     const line = head.slice(0, MAX_LINE_CHARS).split(/\r\n|\r|\n/, 1)[0];
-    for (const [re, ext] of SHEBANG_EXT) if (re.test(line)) return ext;
-    return null;
+    for (const [re, ext] of SHEBANG_EXT) if (re.test(line)) return { ext, syntax: true };
+    return { ext: null, syntax: true };
   }
 
   if (head[0] === "{" || head[0] === "[") {
     try {
       const parsed = JSON.parse(body);
-      if (parsed !== null && typeof parsed === "object") return ".json";
+      if (parsed !== null && typeof parsed === "object") return { ext: ".json", syntax: true };
     } catch {}
-    return null;
+    return { ext: null, syntax: false };
   }
 
   const start = head.slice(0, 200);
-  if (/^<!doctype html[\s>]/i.test(start) || /^<html[\s>]/i.test(start)) return ".html";
-  if (/^<\?xml[\s]/i.test(start)) return ".xml";
-
-  // A note saved as Markdown is the author saying what it is; only unmistakable formats override it.
-  if (view === "markdown") return null;
+  if (/^<!doctype html[\s>]/i.test(start) || /^<html[\s>]/i.test(start)) return { ext: ".html", syntax: true };
+  if (/^<\?xml[\s]/i.test(start)) return { ext: ".xml", syntax: true };
 
   const lines = body
     .slice(0, MAX_LINES * MAX_LINE_CHARS)
     .split(/\r\n|\r|\n/, MAX_LINES)
     .map((l) => l.slice(0, MAX_LINE_CHARS));
-  if (lines.some((l) => FENCE.test(l))) return null;
+  if (lines.some((l) => FENCE.test(l))) return { ext: null, syntax: false };
+  if (lines.filter((l) => MARKDOWN_LINE.test(l)).length >= 2) return { ext: null, syntax: false };
 
   const ts = score(lines, TS_ONLY);
   const scores = Object.entries(LANGS).map(([lang, p]) => [lang, score(lines, p) + (lang === "js" ? ts : 0)] as const);
   const best = scores.reduce((a, b) => (b[1] > a[1] ? b : a));
-  if (best[1] < NEEDED) return null;
-  if (best[0] === "js" && ts >= 1) return ".ts";
-  return `.${best[0]}`;
+  if (best[1] < NEEDED) return { ext: null, syntax: false };
+  return { ext: best[0] === "js" && ts >= 1 ? ".ts" : `.${best[0]}`, syntax: false };
 }
+
+/** The extension (with dot) the content is confidently identified as, or null. */
+export function detectExtension(body: string): string | null {
+  return detect(body).ext;
+}
+
+// Common text/source formats only. No launchers or executables, and no .js: "Node.js" is a title.
+const NAMED_EXT = new Set(
+  "json yaml yml toml ini csv md markdown txt xml html htm css ts tsx jsx py rs go java c h cpp hpp cs rb php sql swift kt lua".split(" "),
+);
 
 const FORBIDDEN = /[\\/:*?"<>|]/g;
 // Controls, format characters (zero-width, bidi, BOM), line/paragraph separators, private use.
@@ -170,10 +183,20 @@ function cleanStem(s: string) {
 
 /** The download name for a note: sanitized first line plus an extension chosen from content. */
 export function rawFileName(body: string, view: RawView = "text"): string {
-  const ext = detectExtension(body, view) ?? (view === "markdown" ? ".md" : ".txt");
-  let stem = cleanStem(firstLine(body));
-  if (stem.length > ext.length && stem.toLowerCase().endsWith(ext)) {
-    stem = cleanStem(stem.slice(0, -ext.length));
+  const line = firstLine(body).replace(/^\s*#{1,6}(\s+|$)/, "").trim();
+  const named = /^\S*\.([A-Za-z0-9]+)$/.exec(line);
+  const authored = named && NAMED_EXT.has(named[1].toLowerCase()) ? `.${named[1]}` : null;
+
+  let ext: string;
+  let stem: string;
+  if (authored) {
+    ext = authored;
+    stem = cleanStem(line.slice(0, -ext.length));
+  } else {
+    const detected = detect(body);
+    ext = detected.ext ?? (view === "markdown" ? ".md" : ".txt");
+    stem = detected.syntax ? "" : cleanStem(line);
+    if (stem.length > ext.length && stem.toLowerCase().endsWith(ext)) stem = cleanStem(stem.slice(0, -ext.length));
   }
   if (!stem) stem = FALLBACK_NAME;
   if (RESERVED.test(stem.split(".")[0])) stem = `_${stem}`;
@@ -193,7 +216,7 @@ function asciiFallback(name: string) {
 }
 
 /** A Content-Disposition value that is header-safe: ASCII fallback plus the RFC 5987 UTF-8 name. */
-export function contentDisposition(name: string, disposition: "inline" | "attachment" = "inline"): string {
+export function contentDisposition(name: string): string {
   const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-  return `${disposition}; filename="${asciiFallback(name)}"; filename*=UTF-8''${encoded}`;
+  return `inline; filename="${asciiFallback(name)}"; filename*=UTF-8''${encoded}`;
 }

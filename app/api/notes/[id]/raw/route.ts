@@ -16,16 +16,15 @@ const SAFE_HEADERS = {
   "Cache-Control": "no-store",
 };
 
-export async function GET(req: NextRequest, { params }: Ctx) {
+export async function GET(_req: NextRequest, { params }: Ctx) {
   const { id } = await params;
   const note = getNote(id);
   if (!note) return new Response("not found", { status: 404, headers: SAFE_HEADERS });
 
-  const disposition = req.nextUrl.searchParams.has("download") ? "attachment" : "inline";
   return new Response(note.body, {
     headers: {
       ...SAFE_HEADERS,
-      "Content-Disposition": contentDisposition(rawFileName(note.body, note.view), disposition),
+      "Content-Disposition": contentDisposition(rawFileName(note.body, note.view)),
     },
   });
 }
