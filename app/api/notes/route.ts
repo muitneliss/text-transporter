@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isNoteColor } from "@/lib/colors";
 import { createNote, listNotes, normalizeOwner } from "@/lib/db";
+import { MAX_BODY } from "@/lib/raw-write";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_BODY = 100_000;
 
 export async function GET(req: NextRequest) {
   const owner = normalizeOwner(req.nextUrl.searchParams.get("owner") ?? "");
