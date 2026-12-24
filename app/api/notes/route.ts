@@ -6,7 +6,6 @@ import { MAX_BODY } from "@/lib/raw-write";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-
 export async function GET(req: NextRequest) {
   const owner = normalizeOwner(req.nextUrl.searchParams.get("owner") ?? "");
   if (!owner) return NextResponse.json({ error: "owner required" }, { status: 400 });

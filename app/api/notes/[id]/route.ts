@@ -6,7 +6,6 @@ import { MAX_BODY } from "@/lib/raw-write";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: NextRequest, { params }: Ctx) {
